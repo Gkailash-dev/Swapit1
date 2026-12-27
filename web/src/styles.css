@@ -189,4 +189,4 @@ a.card:hover, a.card:focus-visible { transform: translate(-3px, -3px); box-shado
 .picker-message { margin: 0; color: var(--muted); }
 
 .sold-badge { position: absolute; top: 12px; right: 12px; padding: 4px 14px; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 600; }
-.sold-note { padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 600; }
+.sold-note { margin: 0 0 12px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 600; }
