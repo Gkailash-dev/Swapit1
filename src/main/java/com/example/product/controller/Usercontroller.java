@@ -35,11 +35,10 @@ public class Usercontroller {
     @PostMapping("/register")
     public String  register(@RequestParam("Username") String Username,
                             @RequestParam("Password") String Password,
-                            @RequestParam("Role") String Role,
                             @RequestParam("Email") String Email, Model model)
 
     {
-       userservice.register(Username, Password,Role,Email);
+       userservice.register(Username, Password,Email);
        model.addAttribute("message","user created");
        return  "tempsuccesspage";
 
