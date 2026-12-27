@@ -22,7 +22,7 @@ public class ApiSecurityConfig {
     @Order(1)
     public SecurityFilterChain apiSecurityFilterChain(
             HttpSecurity http, ApiTokenService tokens,
-            @Value("${app.cors.allowed-origins:http://localhost:8081}") List<String> allowedOrigins) throws Exception {
+            @Value("${app.cors.allowed-origins:http://localhost:8082}") List<String> allowedOrigins) throws Exception {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(allowedOrigins);
         cors.setAllowedMethods(List.of("GET", "POST", "DELETE"));
