@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 
 import java.time.Instant;
 
-/** A login token for the mobile/web app. Only a hash of the token is stored. */
+/** A login token for the website. Only a hash of the token is stored. */
 @Entity
 @Table(name = "api_token")
 public class ApiToken {

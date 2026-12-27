@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.util.List;
 
-/** JSON endpoints used by the React Native app in /app. */
+/** JSON endpoints used by the website in /web. */
 @RestController
 @RequestMapping("/api/v1")
 public class ApiController {

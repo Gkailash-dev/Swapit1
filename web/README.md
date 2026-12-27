@@ -1,6 +1,6 @@
 # SwapIt website (React + Vite)
 
-A browser-only front end. The phone app is in `/app`. Both use the backend's `/api/v1`.
+The front end, built to use the backend’s `/api/v1`.
 
 ## Run
 
