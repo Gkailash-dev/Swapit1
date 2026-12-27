@@ -50,7 +50,7 @@ export default function Product() {
       <Link className="back" to="/">← All listings</Link>
       <article className="detail">
         <div className="detail-media">
-          <Photo src={product.image} alt={product.name} />
+          <Photo src={product.image} alt={product.name} width={1400} />
         </div>
         <div>
           <PriceTag big>{formatPrice(product.price)}</PriceTag>
