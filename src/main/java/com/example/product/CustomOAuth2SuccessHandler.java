@@ -1,5 +1,6 @@
 package com.example.product;
 
+import com.example.product.api.WebGoogleLogin;
 import com.example.product.Model.User;
 import com.example.product.repository.Userrepo;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,8 +28,11 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
 
-    public CustomOAuth2SuccessHandler(Userrepo userrepo) {
+    private final WebGoogleLogin webLogin;
+
+    public CustomOAuth2SuccessHandler(Userrepo userrepo, WebGoogleLogin webLogin) {
         this.userrepo = userrepo;
+        this.webLogin = webLogin;
     }
 
     @Override
@@ -43,7 +47,11 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
         if (email == null || !Boolean.TRUE.equals(oAuth2User.getAttribute("email_verified"))) {
             SecurityContextHolder.clearContext();
             securityContextRepository.saveContext(SecurityContextHolder.createEmptyContext(), request, response);
-            response.sendRedirect("/login?error=true");
+            if (webLogin.startedFromWebsite(request)) {
+                webLogin.fail(request, response);
+            } else {
+                response.sendRedirect("/login?error=true");
+            }
             return;
         }
 
@@ -64,6 +72,12 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
             // Returning user → use existing data
             message = "Welcome back!";
             System.out.println("👋 Existing user logged in: " + email);
+        }
+
+        if (webLogin.startedFromWebsite(request)) {
+            SecurityContextHolder.clearContext();
+            webLogin.succeed(request, response, user.getId());
+            return;
         }
 
         // ✅ Set authentication context

@@ -39,6 +39,9 @@ public class ApiController {
         }
     }
 
+    record GoogleCode(String code) {
+    }
+
     record Session(String token, UserView user) {
     }
 
@@ -60,10 +63,12 @@ public class ApiController {
     private final ApiTokenService tokens;
     private final BCryptPasswordEncoder passwords;
     private final CloudinaryService cloudinary;
+    private final WebGoogleLogin google;
 
     public ApiController(Userrepo users, Productrepo products, ProductService productService,
                          ApiTokenService tokens, BCryptPasswordEncoder passwords,
-                         CloudinaryService cloudinary) {
+                         CloudinaryService cloudinary, WebGoogleLogin google) {
+        this.google = google;
         this.users = users;
         this.products = products;
         this.productService = productService;
@@ -96,6 +101,15 @@ public class ApiController {
         if (user == null || !passwords.matches(required(request.password(), "Password"), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong username or password");
         }
+        return new Session(tokens.create(user), UserView.of(user));
+    }
+
+    @PostMapping("/auth/google")
+    public Session google(@RequestBody GoogleCode request) {
+        User user = google.redeem(request.code()).stream()
+                .mapToObj(users::findById).flatMap(java.util.Optional::stream).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Google sign-in expired. Please try again."));
         return new Session(tokens.create(user), UserView.of(user));
     }
 

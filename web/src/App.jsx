@@ -4,6 +4,7 @@ import { useAuth } from './auth';
 import Layout from './components/Layout';
 import { Spinner } from './components/States';
 import AuthPage from './pages/AuthPage';
+import GoogleCallback from './pages/GoogleCallback';
 import Home from './pages/Home';
 import MyProducts from './pages/MyProducts';
 import NotFound from './pages/NotFound';
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/products/:id" element={<Product />} />
         <Route path="/login" element={<AuthPage key="login" />} />
         <Route path="/register" element={<AuthPage key="register" register />} />
+        <Route path="/auth/google" element={<GoogleCallback />} />
         <Route path="/sell" element={<Private><ProductForm key="new" /></Private>} />
         <Route path="/products/:id/edit" element={<Private><ProductForm key="edit" /></Private>} />
         <Route path="/mine" element={<Private><MyProducts /></Private>} />

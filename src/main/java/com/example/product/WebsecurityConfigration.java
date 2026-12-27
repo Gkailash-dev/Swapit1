@@ -21,12 +21,13 @@ public class WebsecurityConfigration {
 
     @Bean
     public static SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
-                                                          CustomOAuth2SuccessHandler oAuth2SuccessHandler) throws Exception {
+                                                          CustomOAuth2SuccessHandler oAuth2SuccessHandler,
+                                                          com.example.product.api.WebGoogleLogin webLogin) throws Exception {
         httpSecurity
                 .authorizeHttpRequests(r -> r
                         // Lets error responses (400, 404...) through instead of redirecting to login
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/register","/login","/admin/login","/","/create_user","/user/login","/Access_by_customer_product","/images/{filename:.+}","/product/search").permitAll()
+                        .requestMatchers("/register","/login","/admin/login","/","/create_user","/user/login","/Access_by_customer_product","/images/{filename:.+}","/product/search","/web/google").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/user/**").hasRole("USER")
 
@@ -53,7 +54,13 @@ public class WebsecurityConfigration {
                 .oauth2Login(oauth -> oauth
                         .loginPage("/login")
                         .successHandler(oAuth2SuccessHandler)
-                        .failureUrl("/login?error=true")
+                        .failureHandler((request, response, exception) -> {
+                            if (webLogin.startedFromWebsite(request)) {
+                                webLogin.fail(request, response);
+                            } else {
+                                response.sendRedirect("/login?error=true");
+                            }
+                        })
                 )
 
 

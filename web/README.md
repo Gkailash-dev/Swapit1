@@ -13,6 +13,12 @@ The front end, built to use the backend’s `/api/v1`.
 
 3. Open http://localhost:5173
 
+## Google sign-in
+
+The "Continue with Google" button uses the backend's Google client. In Google Cloud Console, the client needs
+`http://localhost:8080/login/oauth2/code/google` as an authorised redirect URI. If the website runs at another
+address, set `APP_WEB_URL` on the backend.
+
 ## Check the code
 
     npm run lint
