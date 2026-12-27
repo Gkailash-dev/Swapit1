@@ -9,7 +9,11 @@ import java.util.Optional;
 @Repository
 public interface Userrepo extends JpaRepository<User,Integer> {
 
-   User findByUsername(String  username);
+   // Password login: accounts created by Google sign-in have no password and are skipped
+   User findByUsernameAndPasswordIsNotNull(String username);
+
+   // Google sign-in: never match a password account, because registration does not verify emails
+   User findFirstByEmailAndPasswordIsNull(String email);
 
     String deleteById(int id);
 

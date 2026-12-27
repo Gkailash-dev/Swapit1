@@ -19,7 +19,7 @@ public class CustomUserDeailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user=  userrepo.findByUsername(username);
+        User user=  userrepo.findByUsernameAndPasswordIsNotNull(username);
         if (Objects.isNull(user)){
             throw  new UsernameNotFoundException("user not foud");
 

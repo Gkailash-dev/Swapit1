@@ -7,9 +7,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -21,6 +24,8 @@ import java.util.Collections;
 public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
     private final Userrepo userrepo;
+    private final SecurityContextRepository securityContextRepository =
+            new HttpSessionSecurityContextRepository();
 
     public CustomOAuth2SuccessHandler(Userrepo userrepo) {
         this.userrepo = userrepo;
@@ -33,19 +38,25 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
             throws IOException {
 
         OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
-        String name = oAuth2User.getAttribute("name");
         String email = oAuth2User.getAttribute("email");
 
+        if (email == null || !Boolean.TRUE.equals(oAuth2User.getAttribute("email_verified"))) {
+            SecurityContextHolder.clearContext();
+            securityContextRepository.saveContext(SecurityContextHolder.createEmptyContext(), request, response);
+            response.sendRedirect("/login?error=true");
+            return;
+        }
+
         // ✅ Check for existing user
-        User user = userrepo.findByEmail(email);
+        User user = userrepo.findFirstByEmailAndPasswordIsNull(email);
         String message;
 
         if (user == null) {
             // First-time login → create new user
             user = new User();
-            user.setUsername(name);
+            user.setUsername(email);
             user.setEmail(email);
-            user.setRole("ROLE_USER");
+            user.setRole("USER");
             userrepo.save(user);
             message = "New user created";
             System.out.println("✅ Created new user: " + email);
@@ -56,14 +67,20 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
         }
 
         // ✅ Set authentication context
+        // Older Google accounts were saved as "ROLE_USER", so strip the prefix before adding it
+        String role = user.getRole().replaceFirst("^ROLE_", "");
         Authentication auth = new UsernamePasswordAuthenticationToken(
-                user, null,
-                Collections.singletonList(new SimpleGrantedAuthority(user.getRole()))
+                user.getUsername(), null,
+                Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + role))
         );
-        SecurityContextHolder.getContext().setAuthentication(auth);
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(auth);
+        SecurityContextHolder.setContext(context);
+        // Without this the session keeps Google's authorities and /user/** returns 403
+        securityContextRepository.saveContext(context, request, response);
 
         // ✅ Redirect safely
-        if ("ROLE_ADMIN".equals(user.getRole())) {
+        if ("ADMIN".equals(role)) {
             response.sendRedirect("/admin/dashboard");
         } else {
             response.sendRedirect("/user/user_product?message=" +
