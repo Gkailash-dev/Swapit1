@@ -3,49 +3,88 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { request } from '../api';
 import { useAuth } from '../auth';
-import { ErrorText, Loading, Photo, price } from '../components';
+import { PinIcon } from '../components/Icons';
+import Photo from '../components/Photo';
+import PriceTag from '../components/PriceTag';
+import { ErrorState, FormError, Spinner } from '../components/States';
+import { useFeedback } from '../feedback';
+import { formatPrice, initial } from '../format';
 import { useLoad } from '../useLoad';
+import { useTitle } from '../useTitle';
 
 export default function Product() {
   const { id } = useParams();
   const { user } = useAuth();
+  const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
-  const { data: product, error } = useLoad(`/products/${encodeURIComponent(id)}`);
+  const { data: product, error, load } = useLoad(`/products/${encodeURIComponent(id)}`);
   const [failed, setFailed] = useState('');
+  useTitle(product?.name);
 
-  if (!product) return error ? <ErrorText>{error}</ErrorText> : <Loading />;
+  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (!product) return <Spinner />;
 
   async function remove() {
-    if (!window.confirm(`Delete "${product.name}"?`)) return;
+    const yes = await confirm({ title: 'Delete this listing?', body: `“${product.name}” will be removed for good.`, action: 'Delete' });
+    if (!yes) return;
     try {
       await request(`/products/${product.id}`, { method: 'DELETE' });
+      toast('Listing deleted');
       navigate(product.mine ? '/mine' : '/');
     } catch (e) {
       setFailed(e.message);
     }
   }
 
+  async function copyPhone() {
+    try {
+      await navigator.clipboard.writeText(String(product.phoneNumber));
+      toast('Phone number copied');
+    } catch {
+      toast('Could not copy. Select the number instead.');
+    }
+  }
+
   return (
-    <article className="detail">
-      <Photo product={product} />
-      <div>
-        <p className="price big">{price(product.price)}</p>
-        <h1>{product.name}</h1>
-        <p className="muted">{product.location} · {product.quantity} available</p>
-        <p className="description">{product.description}</p>
-
-        <section className="card">
-          <h2>Seller</h2>
-          <p><a href={`mailto:${product.email}?subject=${encodeURIComponent(product.name)}`}>{product.email}</a></p>
-          <p><a href={`tel:${product.phoneNumber}`}>{product.phoneNumber}</a></p>
-        </section>
-
-        <ErrorText>{failed}</ErrorText>
-        <div className="actions">
-          {product.mine && <Link className="button" to={`/products/${product.id}/edit`}>Edit</Link>}
-          {(product.mine || user?.role === 'ADMIN') && <button className="button danger" onClick={remove}>Delete</button>}
+    <>
+      <Link className="back" to="/">← All listings</Link>
+      <article className="detail">
+        <div className="detail-media">
+          <Photo src={product.image} alt={product.name} />
         </div>
-      </div>
-    </article>
+        <div>
+          <PriceTag big>{formatPrice(product.price)}</PriceTag>
+          <h1>{product.name}</h1>
+          <p className="meta"><PinIcon />{product.location} · {product.quantity} available</p>
+          <p className="description">{product.description}</p>
+
+          <section className="seller" aria-label="Seller">
+            <div className="row">
+              <span className="avatar">{initial(product.email)}</span>
+              <div>
+                <h2>{product.mine ? 'Your contact details' : 'Talk to the seller'}</h2>
+                <p>{product.email}</p>
+                <p>{product.phoneNumber}</p>
+              </div>
+            </div>
+            {!product.mine && (
+              <div className="row">
+                <a className="btn" href={`tel:${product.phoneNumber}`}>Call</a>
+                <a className="btn ghost" href={`mailto:${product.email}?subject=${encodeURIComponent(product.name)}`}>Email</a>
+                <button type="button" className="btn text" onClick={copyPhone}>Copy number</button>
+              </div>
+            )}
+          </section>
+
+          <FormError>{failed}</FormError>
+          <div className="row">
+            {product.mine && <Link className="btn" to={`/products/${product.id}/edit`}>Edit listing</Link>}
+            {(product.mine || user?.role === 'ADMIN') && (
+              <button type="button" className="btn ghost danger-text" onClick={remove}>Delete</button>
+            )}
+          </div>
+        </div>
+      </article>
+    </>
   );
 }

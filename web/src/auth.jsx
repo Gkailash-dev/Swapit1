@@ -6,7 +6,8 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [ready, setReady] = useState(false);
+  // Nothing to wait for when there is no saved login
+  const [ready, setReady] = useState(() => !getToken());
 
   function clear() {
     setToken(null);
@@ -20,10 +21,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setUnauthorizedHandler(clear);
-    if (!getToken()) {
-      setReady(true);
-      return;
-    }
+    if (!getToken()) return;
     request('/me')
       .then(setUser)
       .catch(() => {})

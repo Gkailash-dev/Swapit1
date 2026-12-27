@@ -13,6 +13,17 @@ A browser-only front end. The phone app is in `/app`. Both use the backend's `/a
 
 3. Open http://localhost:5173
 
+## Check the code
+
+    npm run lint
+    npm run build
+
+## Layout
+
+- `src/pages`: one file per page
+- `src/components`: shared pieces (header, listing card, dialogs, empty and error states)
+- `src/styles.css`: colours, fonts and all styling
+
 ## Deploy
 
 `npm run build` writes the site to `dist/`.
