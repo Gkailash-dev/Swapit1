@@ -1,23 +1,30 @@
 package com.example.product.api;
 
+import com.example.product.CloudinaryService;
 import com.example.product.Model.Product;
 import com.example.product.Model.User;
 import com.example.product.repository.Productrepo;
 import com.example.product.repository.Userrepo;
 import com.example.product.service.ProductService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.util.List;
 
 /** JSON endpoints used by the React Native app in /app. */
 @RestController
 @RequestMapping("/api/v1")
 public class ApiController {
+
+    record ProductDetails(String name, String description, Double price, String quantity, String email,
+                          Long phoneNumber, String location) {
+    }
 
     record Credentials(String username, String password) {
     }
@@ -36,13 +43,14 @@ public class ApiController {
     }
 
     record ProductView(long id, String name, String description, String image, Double price, String quantity,
-                       String email, Long phoneNumber, String location) {
-        static ProductView of(Product p) {
+                       String email, Long phoneNumber, String location, boolean mine) {
+        static ProductView of(Product p, Integer viewerId) {
             // Phones block plain http images, and Cloudinary serves the same file over https
             String image = p.getImage() == null ? null
                     : p.getImage().replaceFirst("^http://res\\.cloudinary\\.com", "https://res.cloudinary.com");
             return new ProductView(p.getId(), p.getName(), p.getDescription(), image, p.getPrice(), p.getQuantity(),
-                    p.getEmail(), p.getPhone_number(), p.getLocation());
+                    p.getEmail(), p.getPhone_number(), p.getLocation(),
+                    viewerId != null && viewerId.equals(p.getOwnerId()));
         }
     }
 
@@ -51,14 +59,17 @@ public class ApiController {
     private final ProductService productService;
     private final ApiTokenService tokens;
     private final BCryptPasswordEncoder passwords;
+    private final CloudinaryService cloudinary;
 
     public ApiController(Userrepo users, Productrepo products, ProductService productService,
-                         ApiTokenService tokens, BCryptPasswordEncoder passwords) {
+                         ApiTokenService tokens, BCryptPasswordEncoder passwords,
+                         CloudinaryService cloudinary) {
         this.users = users;
         this.products = products;
         this.productService = productService;
         this.tokens = tokens;
         this.passwords = passwords;
+        this.cloudinary = cloudinary;
     }
 
     @PostMapping("/auth/register")
@@ -101,11 +112,22 @@ public class ApiController {
     }
 
     @GetMapping("/products")
-    public List<ProductView> products(@RequestParam(required = false) String keyword) {
+    public List<ProductView> products(@RequestParam(required = false) String keyword,
+                                      @AuthenticationPrincipal Integer userId) {
         List<Product> found = keyword == null || keyword.isBlank()
                 ? productService.getallproduct()
                 : productService.searchProducts(keyword.trim());
-        return found.stream().map(ProductView::of).toList();
+        return found.stream().map(p -> ProductView.of(p, userId)).toList();
+    }
+
+    @GetMapping("/products/mine")
+    public List<ProductView> myProducts(@AuthenticationPrincipal Integer userId) {
+        return products.findByOwnerIdOrderByIdDesc(userId).stream().map(p -> ProductView.of(p, userId)).toList();
+    }
+
+    @GetMapping("/products/{id:[0-9]+}")
+    public ProductView product(@PathVariable long id, @AuthenticationPrincipal Integer userId) {
+        return ProductView.of(find(id), userId);
     }
 
     @PostMapping("/products")
@@ -113,15 +135,81 @@ public class ApiController {
     public ProductView addProduct(@RequestParam String name, @RequestParam String description,
                                   @RequestParam MultipartFile file, @RequestParam Double price,
                                   @RequestParam String quantity, @RequestParam String email,
-                                  @RequestParam("phone_number") Long phoneNumber, @RequestParam String location) {
+                                  @RequestParam("phone_number") Long phoneNumber, @RequestParam String location,
+                                  @AuthenticationPrincipal Integer userId) {
+        requireImage(file);
+        check(new ProductDetails(name, description, price, quantity, email, phoneNumber, location));
+        Product product = productService.addproduct(name, description, file, price, quantity, email,
+                phoneNumber, location);
+        product.setOwnerId(userId);
+        return ProductView.of(products.save(product), userId);
+    }
+
+    @PutMapping("/products/{id:[0-9]+}")
+    public ProductView updateProduct(@PathVariable long id, @RequestBody ProductDetails details,
+                                     @AuthenticationPrincipal Integer userId) {
+        Product product = findOwn(id, userId);
+        check(details);
+        product.setName(details.name());
+        product.setDescription(details.description());
+        product.setPrice(details.price());
+        product.setQuantity(details.quantity());
+        product.setEmail(details.email());
+        product.setPhone_number(details.phoneNumber());
+        product.setLocation(details.location());
+        return ProductView.of(products.save(product), userId);
+    }
+
+    @PostMapping("/products/{id:[0-9]+}/photo")
+    public ProductView updatePhoto(@PathVariable long id, @RequestParam MultipartFile file,
+                                   @AuthenticationPrincipal Integer userId) throws IOException {
+        Product product = findOwn(id, userId);
+        requireImage(file);
+        product.setImage(cloudinary.uploadImage(file));
+        return ProductView.of(products.save(product), userId);
+    }
+
+    /** Sellers can delete their own listings; admins can delete any. */
+    @DeleteMapping("/products/{id:[0-9]+}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteProduct(@PathVariable long id, Authentication authentication) {
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        Product product = admin ? find(id) : findOwn(id, (Integer) authentication.getPrincipal());
+        productService.deleteProductById(product.getId());
+    }
+
+    private Product find(long id) {
+        return products.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such product"));
+    }
+
+    private Product findOwn(long id, Integer userId) {
+        Product product = find(id);
+        if (!userId.equals(product.getOwnerId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own products");
+        }
+        return product;
+    }
+
+    private static void requireImage(MultipartFile file) {
         if (file.isEmpty() || file.getContentType() == null || !file.getContentType().startsWith("image/")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an image file");
         }
-        if (price < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Price cannot be negative");
+    }
+
+    private static void check(ProductDetails details) {
+        required(details.name(), "Name");
+        required(details.description(), "Description");
+        required(details.quantity(), "Quantity");
+        required(details.email(), "Email");
+        required(details.location(), "Location");
+        if (details.price() == null || details.price() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a price of 0 or more");
         }
-        return ProductView.of(productService.addproduct(required(name, "Name"), description, file, price,
-                quantity, email, phoneNumber, location));
+        if (details.phoneNumber() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phone number is required");
+        }
     }
 
     @GetMapping("/admin/users")
@@ -139,15 +227,6 @@ public class ApiController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such user"));
         tokens.revokeAll(id);
         users.delete(user);
-    }
-
-    @DeleteMapping("/admin/products/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteProduct(@PathVariable long id) {
-        if (!products.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such product");
-        }
-        productService.deleteProductById(id);
     }
 
     private static String required(String value, String field) {

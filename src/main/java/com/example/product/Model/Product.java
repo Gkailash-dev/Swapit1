@@ -97,5 +97,16 @@ public class Product {
 
     private String quantity;
 
+    // Who listed it. Empty for products added before this field existed, or from the old web pages
+    private Integer ownerId;
+
+    public Integer getOwnerId() {
+        return ownerId;
+    }
+
+    public void setOwnerId(Integer ownerId) {
+        this.ownerId = ownerId;
+    }
+
 
 }

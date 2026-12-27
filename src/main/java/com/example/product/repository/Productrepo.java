@@ -13,6 +13,8 @@ import java.util.List;
 public interface Productrepo extends JpaRepository<Product,Long> {
    void   deleteById(Long id);
 
+    List<Product> findByOwnerIdOrderByIdDesc(Integer ownerId);
+
     @Query(value = "SELECT * FROM product WHERE " +
             "LOWER(name) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(description) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
