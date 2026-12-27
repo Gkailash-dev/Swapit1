@@ -6,6 +6,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const SEARCH = 'https://nominatim.openstreetmap.org';
 const START = [11.1, 78.7]; // Tamil Nadu
 
+// Why the browser could not give a position, by GeolocationPositionError code
+const LOCATE_ERRORS = {
+  1: 'Location access is blocked. Allow it from the icon in the address bar, or tap the map.',
+  2: 'Your device could not find its position. Search or tap the map instead.',
+  3: 'Finding your position took too long. Try again, or tap the map.',
+};
+
 /** "Adyar, Chennai": the area and town only, so a seller's street is never published. */
 function placeName(address = {}) {
   const area = address.suburb || address.neighbourhood || address.village || address.hamlet;
@@ -33,7 +40,7 @@ export default function LocationPicker({ onPick, onClose }) {
     pin.current = L.circleMarker(point, { radius: 10, color: '#1d1b16', weight: 3, fillColor: '#c8391f', fillOpacity: 1 }).addTo(map.current);
   }, []);
 
-  const select = useCallback(async (point) => {
+  const select = useCallback(async (point, note = '') => {
     const id = ++latest.current;
     drop(point);
     setPlace('');
@@ -43,7 +50,7 @@ export default function LocationPicker({ onPick, onClose }) {
       if (id !== latest.current) return;
       const name = placeName(found.address);
       setPlace(name);
-      setMessage(name ? `Selected: ${name}` : 'No town found there. Tap somewhere else.');
+      setMessage(name ? `Selected: ${name}${note}` : 'No town found there. Tap somewhere else.');
     } catch {
       if (id === latest.current) setMessage('Could not get the area name. Try again, or type it yourself.');
     }
@@ -64,9 +71,9 @@ export default function LocationPicker({ onPick, onClose }) {
     };
   }, [select]);
 
-  function goTo(point) {
-    map.current.setView(point, 15);
-    select(point);
+  function goTo(point, zoom = 15, note = '') {
+    map.current.setView(point, zoom);
+    select(point, note);
   }
 
   async function search() {
@@ -91,12 +98,18 @@ export default function LocationPicker({ onPick, onClose }) {
     setMessage('Getting your location…');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        if (id === latest.current) goTo(L.latLng(coords.latitude, coords.longitude));
+        if (id !== latest.current) return;
+        // Computers without GPS guess from Wi-Fi or the internet connection, sometimes kilometres off
+        const rough = coords.accuracy > 500;
+        const note = rough
+          ? `. This is only approximate (within ${Math.max(1, Math.round(coords.accuracy / 1000))} km), so tap your exact area if it is wrong.`
+          : '';
+        goTo(L.latLng(coords.latitude, coords.longitude), rough ? 12 : 15, note);
       },
-      () => {
-        if (id === latest.current) setMessage('Location access was not allowed. Search or tap the map.');
+      ({ code }) => {
+        if (id === latest.current) setMessage(LOCATE_ERRORS[code]);
       },
-      { timeout: 10000 },
+      { enableHighAccuracy: true, timeout: 20000 },
     );
   }
 
