@@ -179,3 +179,11 @@ a.card:hover, a.card:focus-visible { transform: translate(-3px, -3px); box-shado
 .btn.google { display: flex; align-items: center; justify-content: center; gap: 0.6rem; background: #fff; color: var(--ink); border: 2px solid var(--ink); }
 .or { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; font-size: 0.875rem; opacity: 0.7; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 2px dashed currentColor; opacity: 0.4; }
+
+.map-open { align-self: flex-start; margin-top: -8px; }
+.picker { display: flex; flex-direction: column; gap: 10px; }
+.picker-search, .picker-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.picker-search input { flex: 1; }
+/* isolation keeps the map's layers underneath the sticky header */
+.picker-map { height: 320px; isolation: isolate; border: 2px solid var(--ink); border-radius: var(--radius); }
+.picker-message { margin: 0; color: var(--muted); }

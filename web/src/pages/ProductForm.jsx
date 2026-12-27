@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { request } from '../api';
 import { useAuth } from '../auth';
-import { CameraIcon } from '../components/Icons';
+import { CameraIcon, PinIcon } from '../components/Icons';
 import { CardBody } from '../components/ProductCard';
 import { ErrorState, FormError, Spinner } from '../components/States';
 import { useFeedback } from '../feedback';
 import { useLoad } from '../useLoad';
 import { useTitle } from '../useTitle';
+
+// The map code is only downloaded when someone opens it
+const LocationPicker = lazy(() => import('../components/LocationPicker'));
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
@@ -41,6 +44,7 @@ function Editor({ product }) {
   }));
   const [photo, setPhoto] = useState(null); // { file, url }
   const [dragging, setDragging] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useTitle(product ? 'Edit listing' : 'Sell something');
@@ -137,6 +141,23 @@ function Editor({ product }) {
           {field('quantity', 'Quantity', { type: 'number', min: 1 })}
         </div>
         {field('location', 'Town or area', { maxLength: 100, autoComplete: 'address-level2' })}
+        {!mapOpen && (
+          <button type="button" className="btn ghost map-open" onClick={() => setMapOpen(true)}>
+            <PinIcon />
+            Choose on map
+          </button>
+        )}
+        {mapOpen && (
+          <Suspense fallback={<Spinner />}>
+            <LocationPicker
+              onPick={(location) => {
+                setValues((current) => ({ ...current, location }));
+                setMapOpen(false);
+              }}
+              onClose={() => setMapOpen(false)}
+            />
+          </Suspense>
+        )}
         <div className="two">
           {field('email', 'Contact email', { type: 'email', autoComplete: 'email' })}
           {field('phoneNumber', 'Phone number', { type: 'tel', pattern: '[0-9]{10}', title: '10 digits', autoComplete: 'tel-national' })}
