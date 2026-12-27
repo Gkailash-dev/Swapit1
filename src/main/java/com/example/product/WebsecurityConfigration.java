@@ -24,6 +24,8 @@ public class WebsecurityConfigration {
                                                           CustomOAuth2SuccessHandler oAuth2SuccessHandler) throws Exception {
         httpSecurity
                 .authorizeHttpRequests(r -> r
+                        // Lets error responses (400, 404...) through instead of redirecting to login
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/register","/login","/admin/login","/","/create_user","/user/login","/Access_by_customer_product","/images/{filename:.+}","/product/search").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/user/**").hasRole("USER")
