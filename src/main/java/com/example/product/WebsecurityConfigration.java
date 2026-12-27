@@ -20,7 +20,8 @@ public class WebsecurityConfigration {
     }
 
     @Bean
-    public static SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+    public static SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
+                                                          CustomOAuth2SuccessHandler oAuth2SuccessHandler) throws Exception {
         httpSecurity
                 .authorizeHttpRequests(r -> r
                         .requestMatchers("/register","/login","/admin/login","/","/create_user","/user/login","/Access_by_customer_product","/images/{filename:.+}","/product/search").permitAll()
@@ -44,6 +45,13 @@ public class WebsecurityConfigration {
                         })
                         .failureUrl("/login?error=true")
                         .permitAll()
+                )
+
+
+                .oauth2Login(oauth -> oauth
+                        .loginPage("/login")
+                        .successHandler(oAuth2SuccessHandler)
+                        .failureUrl("/login?error=true")
                 )
 
 
