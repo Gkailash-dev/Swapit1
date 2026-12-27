@@ -51,7 +51,7 @@ public class ProductController {
     @GetMapping("/Access_by_user_product")
     public String getallproduct(Model model) {
 
-        List<Product> products = productService.getallproduct();
+        List<Product> products = productService.allproduct();
         model.addAttribute("products", products);
         return "product";
     }

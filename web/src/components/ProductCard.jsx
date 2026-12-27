@@ -11,6 +11,7 @@ export function CardBody({ product }) {
       <div className="card-media">
         <Photo src={product.image} alt={product.name || 'Your item'} />
         <PriceTag>{formatPrice(product.price)}</PriceTag>
+        {product.sold && <span className="sold-badge">Sold</span>}
       </div>
       <div className="card-text">
         <h3>{product.name || 'Your item'}</h3>

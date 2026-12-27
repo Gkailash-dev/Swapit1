@@ -23,8 +23,9 @@ public class ProductService {
         return productrepo.findAll();
 
     }
+    /** What buyers see: everything that is not sold. */
     public List<Product> allproduct() {
-        return productrepo.findAll();
+        return forSale(productrepo.findAll());
 
     }
     public Product addproduct(String name, String description, MultipartFile file, Double price,String quantity,String email,Long phone_number,String location) {
@@ -60,10 +61,14 @@ public class ProductService {
     }
 
     public List<Product> product() {
-        return productrepo.findAll();
+        return allproduct();
     }
 
     public List<Product> searchProducts(String keyword) {
-        return  productrepo.SearchProduct(keyword);
+        return forSale(productrepo.SearchProduct(keyword));
+    }
+
+    private static List<Product> forSale(List<Product> products) {
+        return products.stream().filter(p -> !Boolean.TRUE.equals(p.getSold())).toList();
     }
 }

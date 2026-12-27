@@ -43,6 +43,7 @@ public class Product {
 
     private String email;
     private String location;
+    private Boolean sold; // empty means still for sale
 
     public long getId() {
         return id;

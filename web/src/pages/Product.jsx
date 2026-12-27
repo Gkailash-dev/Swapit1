@@ -36,6 +36,21 @@ export default function Product() {
     }
   }
 
+  async function setSold(sold) {
+    if (sold) {
+      const yes = await confirm({ title: 'Mark as sold?', body: `Buyers will no longer see “${product.name}”. You can undo this.`, action: 'Mark as sold' });
+      if (!yes) return;
+    }
+    setFailed('');
+    try {
+      await request(`/products/${product.id}/sold`, { method: 'PUT', json: { sold } });
+      toast(sold ? 'Marked as sold' : 'Back on sale');
+      load();
+    } catch (e) {
+      setFailed(e.message);
+    }
+  }
+
   async function copyPhone() {
     try {
       await navigator.clipboard.writeText(String(product.phoneNumber));
@@ -55,6 +70,7 @@ export default function Product() {
         <div>
           <PriceTag big>{formatPrice(product.price)}</PriceTag>
           <h1>{product.name}</h1>
+          {product.sold && <p className="sold-note">Sold. Buyers can’t see this listing.</p>}
           <p className="meta"><PinIcon />{product.location} · {product.quantity} available</p>
           <p className="description">{product.description}</p>
 
@@ -78,7 +94,12 @@ export default function Product() {
 
           <FormError>{failed}</FormError>
           <div className="row">
-            {product.mine && <Link className="btn" to={`/products/${product.id}/edit`}>Edit listing</Link>}
+            {product.mine && (
+              <button type="button" className="btn" onClick={() => setSold(!product.sold)}>
+                {product.sold ? 'Mark as available' : 'Mark as sold'}
+              </button>
+            )}
+            {product.mine && <Link className="btn ghost" to={`/products/${product.id}/edit`}>Edit listing</Link>}
             {(product.mine || user?.role === 'ADMIN') && (
               <button type="button" className="btn ghost danger-text" onClick={remove}>Delete</button>
             )}

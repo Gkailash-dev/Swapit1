@@ -39,6 +39,9 @@ public class ApiController {
         }
     }
 
+    record SoldState(boolean sold) {
+    }
+
     record GoogleCode(String code) {
     }
 
@@ -46,13 +49,13 @@ public class ApiController {
     }
 
     record ProductView(long id, String name, String description, String image, Double price, String quantity,
-                       String email, Long phoneNumber, String location, boolean mine) {
+                       String email, Long phoneNumber, String location, boolean sold, boolean mine) {
         static ProductView of(Product p, Integer viewerId) {
             // Phones block plain http images, and Cloudinary serves the same file over https
             String image = p.getImage() == null ? null
                     : p.getImage().replaceFirst("^http://res\\.cloudinary\\.com", "https://res.cloudinary.com");
             return new ProductView(p.getId(), p.getName(), p.getDescription(), image, p.getPrice(), p.getQuantity(),
-                    p.getEmail(), p.getPhone_number(), p.getLocation(),
+                    p.getEmail(), p.getPhone_number(), p.getLocation(), Boolean.TRUE.equals(p.getSold()),
                     viewerId != null && viewerId.equals(p.getOwnerId()));
         }
     }
@@ -129,7 +132,7 @@ public class ApiController {
     public List<ProductView> products(@RequestParam(required = false) String keyword,
                                       @AuthenticationPrincipal Integer userId) {
         List<Product> found = keyword == null || keyword.isBlank()
-                ? productService.getallproduct()
+                ? productService.allproduct()
                 : productService.searchProducts(keyword.trim());
         return found.stream().map(p -> ProductView.of(p, userId)).toList();
     }
@@ -140,8 +143,23 @@ public class ApiController {
     }
 
     @GetMapping("/products/{id:[0-9]+}")
-    public ProductView product(@PathVariable long id, @AuthenticationPrincipal Integer userId) {
-        return ProductView.of(find(id), userId);
+    public ProductView product(@PathVariable long id, Authentication authentication) {
+        Integer userId = authentication == null ? null : (Integer) authentication.getPrincipal();
+        ProductView view = ProductView.of(find(id), userId);
+        // A sold item is only for its seller and admins, so buyers stop contacting them
+        if (view.sold() && !view.mine() && !isAdmin(authentication)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This item has been sold");
+        }
+        return view;
+    }
+
+    /** Only the seller can mark their item as sold, or put it back on sale. */
+    @PutMapping("/products/{id:[0-9]+}/sold")
+    public ProductView setSold(@PathVariable long id, @RequestBody SoldState state,
+                               @AuthenticationPrincipal Integer userId) {
+        Product product = findOwn(id, userId);
+        product.setSold(state.sold());
+        return ProductView.of(products.save(product), userId);
     }
 
     @PostMapping("/products")
@@ -187,10 +205,13 @@ public class ApiController {
     @DeleteMapping("/products/{id:[0-9]+}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@PathVariable long id, Authentication authentication) {
-        boolean admin = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-        Product product = admin ? find(id) : findOwn(id, (Integer) authentication.getPrincipal());
+        Product product = isAdmin(authentication) ? find(id) : findOwn(id, (Integer) authentication.getPrincipal());
         productService.deleteProductById(product.getId());
+    }
+
+    private static boolean isAdmin(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 
     private Product find(long id) {
