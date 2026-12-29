@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-import { formatPrice } from '../format';
+import { ago, formatPrice } from '../format';
 import { PinIcon } from './Icons';
 import Photo from './Photo';
 import PriceTag from './PriceTag';
@@ -15,7 +15,7 @@ export function CardBody({ product }) {
       </div>
       <div className="card-text">
         <h3>{product.name || 'Your item'}</h3>
-        <p className="meta"><PinIcon />{product.location || 'Your town'}</p>
+        <p className="meta"><PinIcon />{product.location || 'Your town'}{product.createdAt && ` · ${ago(product.createdAt)}`}</p>
       </div>
     </>
   );

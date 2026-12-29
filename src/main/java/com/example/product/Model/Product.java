@@ -4,6 +4,8 @@ package com.example.product.Model;
 import jakarta.persistence.*;
 import lombok.Data;
 
+import java.time.Instant;
+
 @Entity
 @Data
 public class Product {
@@ -45,6 +47,15 @@ public class Product {
     private String location;
     private Boolean sold; // empty means still for sale
     private String category;
+    private String itemCondition; // "condition" is a reserved word in MySQL
+
+    @Column(updatable = false)
+    private Instant createdAt;
+
+    @PrePersist
+    void stampCreatedAt() {
+        if (createdAt == null) createdAt = Instant.now();
+    }
 
     public long getId() {
         return id;

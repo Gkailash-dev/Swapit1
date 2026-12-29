@@ -4,11 +4,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { request } from '../api';
 import { useAuth } from '../auth';
 import { PinIcon } from '../components/Icons';
-import Photo from '../components/Photo';
+import Gallery from '../components/Gallery';
 import PriceTag from '../components/PriceTag';
+import ReportForm from '../components/ReportForm';
 import { ErrorState, FormError, Spinner } from '../components/States';
 import { useFeedback } from '../feedback';
-import { formatPrice, initial } from '../format';
+import { ago, formatPrice, initial } from '../format';
 import { useLoad } from '../useLoad';
 import { useTitle } from '../useTitle';
 
@@ -67,14 +68,16 @@ export default function Product() {
     <>
       <Link className="back" to="/">← All listings</Link>
       <article className="detail">
-        <div className="detail-media">
-          <Photo src={product.image} alt={product.name} width={1400} />
-        </div>
+        <Gallery product={product} />
         <div>
           <PriceTag big>{formatPrice(product.price)}</PriceTag>
           <h1>{product.name}</h1>
           {product.sold && <p className="sold-note">Sold. Buyers can’t see this listing.</p>}
           <p className="meta"><PinIcon />{product.location} · {product.quantity} available{product.category && ` · ${product.category}`}</p>
+          <p className="facts">
+            {product.condition && <span className="badge">{product.condition}</span>}
+            {product.createdAt && <span>Posted {ago(product.createdAt)}</span>}
+          </p>
           <p className="description">{product.description}</p>
 
           <section className="seller" aria-label="Seller">
@@ -108,6 +111,7 @@ export default function Product() {
               <button type="button" className="btn ghost danger-text" onClick={remove}>Delete</button>
             )}
           </div>
+          {user && !product.mine && <ReportForm key={product.id} productId={product.id} />}
         </div>
       </article>
     </>

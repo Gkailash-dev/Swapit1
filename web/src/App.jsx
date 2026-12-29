@@ -10,6 +10,8 @@ import MyProducts from './pages/MyProducts';
 import NotFound from './pages/NotFound';
 import Product from './pages/Product';
 import ProductForm from './pages/ProductForm';
+import Profile from './pages/Profile';
+import Reports from './pages/Reports';
 import Users from './pages/Users';
 
 /** Sends visitors to the login page, then brings them back. */
@@ -36,6 +38,8 @@ export default function App() {
         <Route path="/sell" element={<Private><ProductForm key="new" /></Private>} />
         <Route path="/products/:id/edit" element={<Private><ProductForm key="edit" /></Private>} />
         <Route path="/mine" element={<Private><MyProducts /></Private>} />
+        <Route path="/profile" element={<Private><Profile /></Private>} />
+        <Route path="/reports" element={<Private admin><Reports /></Private>} />
         <Route path="/users" element={<Private admin><Users /></Private>} />
         <Route path="*" element={<NotFound />} />
       </Routes>

@@ -1,5 +1,8 @@
 package com.example.product.service;
 
+import com.example.product.repository.ProductPhotorepo;
+import com.example.product.repository.Reportrepo;
+import org.springframework.transaction.annotation.Transactional;
 import com.example.product.CloudinaryService;
 import com.example.product.Model.Product;
 import com.example.product.repository.Productrepo;
@@ -18,6 +21,10 @@ public class ProductService {
     Productrepo productrepo;
     @Autowired
     private CloudinaryService cloudinaryService;
+    @Autowired
+    private ProductPhotorepo photorepo;
+    @Autowired
+    private Reportrepo reportrepo;
 
     public List<Product> getallproduct() {
         return productrepo.findAll();
@@ -51,7 +58,11 @@ public class ProductService {
         }
     }
 
+    /** Used by the website and the old pages, so nothing is left behind by either. */
+    @Transactional
     public String deleteProductById(Long id) {
+        photorepo.deleteByProductId(id);
+        reportrepo.deleteByProductId(id);
         productrepo.deleteById(id);
         return "deleted";
     }

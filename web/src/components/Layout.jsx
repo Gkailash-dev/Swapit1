@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 
 import { useAuth } from '../auth';
-import { initial } from '../format';
+import { displayName, initial } from '../format';
 import { BoxIcon, HomeIcon, PlusIcon, UserIcon } from './Icons';
 
 function Logo() {
@@ -32,12 +32,14 @@ export default function Layout({ children }) {
             <NavLink to="/" end>Browse</NavLink>
             {user && <NavLink to="/mine">My stall</NavLink>}
             {user?.role === 'ADMIN' && <NavLink to="/users">Users</NavLink>}
+            {user?.role === 'ADMIN' && <NavLink to="/reports">Reports</NavLink>}
           </nav>
           <div className="row">
             {user ? (
               <>
-                <span className="avatar" title={user.username}>{initial(user.username)}</span>
+                <Link className="avatar" to="/profile" aria-label="My profile" title={displayName(user)}>{initial(displayName(user))}</Link>
                 {user.role === 'ADMIN' && <NavLink to="/users" className="mobile-only">Users</NavLink>}
+                {user.role === 'ADMIN' && <NavLink to="/reports" className="mobile-only">Reports</NavLink>}
                 <button type="button" className="btn text" onClick={logout}>Log out</button>
                 <Link to="/sell" className="btn desktop-only"><PlusIcon />Sell</Link>
               </>

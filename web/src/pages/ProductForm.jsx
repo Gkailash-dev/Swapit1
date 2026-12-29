@@ -7,7 +7,7 @@ import { CameraIcon, PinIcon } from '../components/Icons';
 import { CardBody } from '../components/ProductCard';
 import { ErrorState, FormError, Spinner } from '../components/States';
 import { useFeedback } from '../feedback';
-import { CATEGORIES } from '../options';
+import { CATEGORIES, CONDITIONS } from '../options';
 import { useLoad } from '../useLoad';
 import { useTitle } from '../useTitle';
 
@@ -15,6 +15,7 @@ import { useTitle } from '../useTitle';
 const LocationPicker = lazy(() => import('../components/LocationPicker'));
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_EXTRA_PHOTOS = 4;
 
 /** /sell adds a product; /products/:id/edit changes one. */
 export default function ProductForm() {
@@ -41,10 +42,15 @@ function Editor({ product }) {
     quantity: String(product?.quantity ?? '1'),
     location: product?.location ?? '',
     category: product?.category ?? '',
+    condition: product?.condition ?? '',
     email: product?.email ?? user.email ?? '',
-    phoneNumber: String(product?.phoneNumber ?? ''),
+    phoneNumber: String(product?.phoneNumber ?? user.phone ?? ''),
   }));
   const [photo, setPhoto] = useState(null); // { file, url }
+  const [extras, setExtras] = useState([]); // new ones: { file, url }
+  const [removed, setRemoved] = useState([]); // ids of saved ones to delete
+  const kept = (product?.photos ?? []).filter((p) => !removed.includes(p.id));
+  const room = MAX_EXTRA_PHOTOS - kept.length - extras.length;
   const [dragging, setDragging] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [error, setError] = useState('');
@@ -70,6 +76,32 @@ function Editor({ product }) {
     choose(event.dataTransfer.files[0]);
   }
 
+  function addExtras(files) {
+    const chosen = [...files];
+    const good = chosen.filter((f) => f.type.startsWith('image/') && f.size <= MAX_PHOTO_BYTES);
+    setError(good.length < chosen.length || good.length > room ? 'Only images under 10 MB, 5 photos in all' : '');
+    setExtras((list) => [...list, ...good.slice(0, room).map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+  }
+
+  function removeExtra(extra) {
+    URL.revokeObjectURL(extra.url);
+    setExtras((list) => list.filter((e) => e !== extra));
+  }
+
+  /** The listing is already saved here, so a failed photo must not lead to saving it twice. */
+  async function savePhotos(productId) {
+    let failed = 0;
+    for (const photoId of removed) {
+      await request(`/products/${productId}/photos/${photoId}`, { method: 'DELETE' }).catch(() => { failed += 1; });
+    }
+    for (const { file } of extras) {
+      const body = new FormData();
+      body.append('file', file);
+      await request(`/products/${productId}/photos`, { method: 'POST', form: body }).catch(() => { failed += 1; });
+    }
+    return failed;
+  }
+
   async function submit(event) {
     event.preventDefault();
     const clean = Object.fromEntries(Object.entries(values).map(([key, v]) => [key, v.trim()]));
@@ -92,7 +124,9 @@ function Editor({ product }) {
         Object.entries(clean).forEach(([key, v]) => form.append(key === 'phoneNumber' ? 'phone_number' : key, v));
         saved = await request('/products', { method: 'POST', form });
       }
-      toast(product ? 'Changes saved' : 'Your item is on the stall');
+      const failed = await savePhotos(saved.id);
+      if (failed) toast('Saved, but some extra photos failed. Edit the listing to try again.');
+      else toast(product ? 'Changes saved' : 'Your item is on the stall');
       navigate(`/products/${saved.id}`);
     } catch (e) {
       setError(e.message);
@@ -124,6 +158,27 @@ function Editor({ product }) {
           <input className="visually-hidden" type="file" accept="image/*" aria-label="Photo" onChange={(e) => choose(e.target.files[0])} />
         </label>
 
+        <div className="extras">
+          {kept.map((p) => (
+            <figure key={p.id}>
+              <img src={p.url} alt="Extra view" />
+              <button type="button" aria-label="Remove photo" onClick={() => setRemoved((list) => [...list, p.id])}>×</button>
+            </figure>
+          ))}
+          {extras.map((extra) => (
+            <figure key={extra.url}>
+              <img src={extra.url} alt={extra.file.name} />
+              <button type="button" aria-label="Remove photo" onClick={() => removeExtra(extra)}>×</button>
+            </figure>
+          ))}
+          {room > 0 && (
+            <label className="add-more">
+              + More photos
+              <input className="visually-hidden" type="file" accept="image/*" multiple aria-label="More photos" onChange={(e) => { addExtras(e.target.files); e.target.value = ''; }} />
+            </label>
+          )}
+        </div>
+
         {field('name', 'What are you selling?', { maxLength: 100, placeholder: 'Wooden study table' })}
         <label className="field">
           <span>Describe it</span>
@@ -143,6 +198,13 @@ function Editor({ product }) {
           <select name="category" required value={values.category} onChange={(e) => setValues({ ...values, category: e.target.value })}>
             <option value="">Choose one</option>
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>Condition</span>
+          <select name="condition" required value={values.condition} onChange={(e) => setValues({ ...values, condition: e.target.value })}>
+            <option value="">Choose one</option>
+            {CONDITIONS.map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
         <div className="two">

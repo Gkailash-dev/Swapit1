@@ -1,5 +1,8 @@
 package com.example.product.api;
 
+import com.example.product.Model.ProductPhoto;
+import com.example.product.repository.ProductPhotorepo;
+import java.time.Instant;
 import com.example.product.CloudinaryService;
 import com.example.product.Model.Product;
 import com.example.product.Model.User;
@@ -23,7 +26,7 @@ import java.util.List;
 public class ApiController {
 
     record ProductDetails(String name, String description, Double price, String quantity, String email,
-                          Long phoneNumber, String location, String category) {
+                          Long phoneNumber, String location, String category, String condition) {
     }
 
     record Credentials(String username, String password) {
@@ -33,10 +36,20 @@ public class ApiController {
     }
 
     /** Never includes the password hash. */
-    record UserView(int id, String username, String email, String role) {
+    record UserView(int id, String username, String email, String role, String displayName, String phone,
+                    boolean hasPassword) {
         static UserView of(User u) {
-            return new UserView(u.getId(), u.getUsername(), u.getEmail(), ApiTokenService.roleOf(u));
+            return new UserView(u.getId(), u.getUsername(), u.getEmail(), ApiTokenService.roleOf(u),
+                    u.getDisplayName(), u.getPhone(), u.getPassword() != null);
         }
+    }
+
+    record PhotoView(long id, String url) {
+    }
+
+    /** Phones block plain http images, and Cloudinary serves the same file over https. */
+    static String secure(String url) {
+        return url == null ? null : url.replaceFirst("^http://res\\.cloudinary\\.com", "https://res.cloudinary.com");
     }
 
     record SoldState(boolean sold) {
@@ -49,19 +62,28 @@ public class ApiController {
     }
 
     record ProductView(long id, String name, String description, String image, Double price, String quantity,
-                       String email, Long phoneNumber, String location, boolean sold, boolean mine, String category) {
+                       String email, Long phoneNumber, String location, boolean sold, boolean mine, String category, String condition, Instant createdAt,
+                       List<PhotoView> photos) {
         static ProductView of(Product p, Integer viewerId) {
+            return of(p, viewerId, List.of());
+        }
+
+        static ProductView of(Product p, Integer viewerId, List<PhotoView> photos) {
             // Phones block plain http images, and Cloudinary serves the same file over https
-            String image = p.getImage() == null ? null
-                    : p.getImage().replaceFirst("^http://res\\.cloudinary\\.com", "https://res.cloudinary.com");
+            String image = secure(p.getImage());
             return new ProductView(p.getId(), p.getName(), p.getDescription(), image, p.getPrice(), p.getQuantity(),
                     p.getEmail(), p.getPhone_number(), p.getLocation(), Boolean.TRUE.equals(p.getSold()),
-                    viewerId != null && viewerId.equals(p.getOwnerId()), p.getCategory());
+                    viewerId != null && viewerId.equals(p.getOwnerId()), p.getCategory(),
+                    p.getItemCondition(), p.getCreatedAt(), photos);
         }
     }
 
     private static final List<String> CATEGORIES =
             List.of("Mobiles", "Electronics", "Furniture", "Vehicles", "Books", "Home", "Fashion", "Other");
+    private static final List<String> CONDITIONS = List.of("New", "Like new", "Good", "Used");
+    private static final int MAX_EXTRA_PHOTOS = 4;
+
+    private final ProductPhotorepo photos;
 
     private final Userrepo users;
     private final Productrepo products;
@@ -73,7 +95,8 @@ public class ApiController {
 
     public ApiController(Userrepo users, Productrepo products, ProductService productService,
                          ApiTokenService tokens, BCryptPasswordEncoder passwords,
-                         CloudinaryService cloudinary, WebGoogleLogin google) {
+                         CloudinaryService cloudinary, WebGoogleLogin google, ProductPhotorepo photos) {
+        this.photos = photos;
         this.google = google;
         this.users = users;
         this.products = products;
@@ -148,7 +171,8 @@ public class ApiController {
     @GetMapping("/products/{id:[0-9]+}")
     public ProductView product(@PathVariable long id, Authentication authentication) {
         Integer userId = authentication == null ? null : (Integer) authentication.getPrincipal();
-        ProductView view = ProductView.of(find(id), userId);
+        ProductView view = ProductView.of(find(id), userId, photos.findByProductIdOrderById(id).stream()
+                .map(p -> new PhotoView(p.getId(), secure(p.getUrl()))).toList());
         // A sold item is only for its seller and admins, so buyers stop contacting them
         if (view.sold() && !view.mine() && !isAdmin(authentication)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This item has been sold");
@@ -172,13 +196,15 @@ public class ApiController {
                                   @RequestParam String quantity, @RequestParam String email,
                                   @RequestParam("phone_number") Long phoneNumber, @RequestParam String location,
                                   @RequestParam(required = false) String category,
+                                  @RequestParam(required = false) String condition,
                                   @AuthenticationPrincipal Integer userId) {
         requireImage(file);
-        check(new ProductDetails(name, description, price, quantity, email, phoneNumber, location, category));
+        check(new ProductDetails(name, description, price, quantity, email, phoneNumber, location, category, condition));
         Product product = productService.addproduct(name, description, file, price, quantity, email,
                 phoneNumber, location);
         product.setOwnerId(userId);
         product.setCategory(category);
+        product.setItemCondition(condition);
         return ProductView.of(products.save(product), userId);
     }
 
@@ -195,6 +221,7 @@ public class ApiController {
         product.setPhone_number(details.phoneNumber());
         product.setLocation(details.location());
         product.setCategory(details.category());
+        product.setItemCondition(details.condition());
         return ProductView.of(products.save(product), userId);
     }
 
@@ -205,6 +232,30 @@ public class ApiController {
         requireImage(file);
         product.setImage(cloudinary.uploadImage(file));
         return ProductView.of(products.save(product), userId);
+    }
+
+    @PostMapping("/products/{id:[0-9]+}/photos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PhotoView addExtraPhoto(@PathVariable long id, @RequestParam MultipartFile file,
+                                   @AuthenticationPrincipal Integer userId) throws IOException {
+        findOwn(id, userId);
+        requireImage(file);
+        if (photos.findByProductIdOrderById(id).size() >= MAX_EXTRA_PHOTOS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A listing can have 5 photos at most");
+        }
+        ProductPhoto photo = new ProductPhoto();
+        photo.setProductId(id);
+        photo.setUrl(cloudinary.uploadImage(file));
+        photos.save(photo);
+        return new PhotoView(photo.getId(), secure(photo.getUrl()));
+    }
+
+    @DeleteMapping("/products/{id:[0-9]+}/photos/{photoId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeExtraPhoto(@PathVariable long id, @PathVariable long photoId,
+                                 @AuthenticationPrincipal Integer userId) {
+        findOwn(id, userId);
+        photos.findById(photoId).filter(p -> p.getProductId() == id).ifPresent(photos::delete);
     }
 
     /** Sellers can delete their own listings; admins can delete any. */
@@ -240,6 +291,9 @@ public class ApiController {
     }
 
     private static void check(ProductDetails details) {
+        if (details.condition() != null && !CONDITIONS.contains(details.condition())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a condition from the list");
+        }
         if (details.category() != null && !CATEGORIES.contains(details.category())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a category from the list");
         }
@@ -273,7 +327,7 @@ public class ApiController {
         users.delete(user);
     }
 
-    private static String required(String value, String field) {
+    static String required(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, field + " is required");
         }

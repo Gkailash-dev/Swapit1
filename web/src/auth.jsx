@@ -34,6 +34,8 @@ export function AuthProvider({ children }) {
     login: async (json) => start(await request('/auth/login', { method: 'POST', json })),
     register: async (json) => start(await request('/auth/register', { method: 'POST', json })),
     googleLogin: async (code) => start(await request('/auth/google', { method: 'POST', json: { code } })),
+    update: setUser,
+    changePassword: async (json) => start(await request('/me/password', { method: 'PUT', json })),
     logout: () => request('/auth/logout', { method: 'POST' }).catch(() => {}).finally(clear),
   };
 

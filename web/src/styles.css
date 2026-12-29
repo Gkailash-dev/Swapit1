@@ -197,3 +197,20 @@ a.card:hover, a.card:focus-visible { transform: translate(-3px, -3px); box-shado
 .chip.on { background: var(--marigold); border-style: solid; }
 .prices { display: flex; align-items: center; gap: 10px; }
 .prices input { width: 120px; }
+
+a.avatar { text-decoration: none; }
+.extras { display: flex; flex-wrap: wrap; gap: 10px; }
+.extras figure { position: relative; width: 84px; height: 84px; margin: 0; }
+.extras img { width: 100%; height: 100%; object-fit: cover; border: 2px solid var(--ink); border-radius: 12px; }
+.extras figure button { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface); font: inherit; line-height: 1; cursor: pointer; }
+.add-more { position: relative; display: grid; place-items: center; min-width: 84px; height: 84px; padding: 0 14px; border: 2px dashed var(--ink); border-radius: 12px; font-weight: 600; cursor: pointer; }
+.add-more:focus-within { outline: 3px solid var(--leaf); outline-offset: 3px; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.thumbs button { width: 72px; height: 72px; padding: 0; overflow: hidden; border: 2px solid var(--line); border-radius: 12px; background: none; cursor: pointer; }
+.thumbs button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 3px 3px 0 var(--marigold); }
+.thumbs .placeholder span { display: none; }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); }
+.facts .badge { color: var(--ink); }
+.report-open { margin-top: 12px; color: var(--muted); }
+.report { display: grid; gap: 12px; margin-top: 16px; }
+.profile { display: grid; gap: 24px; max-width: 520px; margin-inline: auto; }
