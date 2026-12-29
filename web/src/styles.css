@@ -190,3 +190,10 @@ a.card:hover, a.card:focus-visible { transform: translate(-3px, -3px); box-shado
 
 .sold-badge { position: absolute; top: 12px; right: 12px; padding: 4px 14px; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 600; }
 .sold-note { margin: 0 0 12px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 600; }
+
+.btn.whatsapp { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.filters { display: grid; justify-items: center; gap: 14px; margin-bottom: 30px; }
+.filters .chips { margin-top: 0; }
+.chip.on { background: var(--marigold); border-style: solid; }
+.prices { display: flex; align-items: center; gap: 10px; }
+.prices input { width: 120px; }

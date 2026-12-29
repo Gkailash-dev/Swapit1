@@ -60,6 +60,9 @@ export default function Product() {
     }
   }
 
+  const digits = String(product.phoneNumber ?? '');
+  const whatsapp = `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(`Hi, is your “${product.name}” on SwapIt still available?`)}`;
+
   return (
     <>
       <Link className="back" to="/">← All listings</Link>
@@ -71,7 +74,7 @@ export default function Product() {
           <PriceTag big>{formatPrice(product.price)}</PriceTag>
           <h1>{product.name}</h1>
           {product.sold && <p className="sold-note">Sold. Buyers can’t see this listing.</p>}
-          <p className="meta"><PinIcon />{product.location} · {product.quantity} available</p>
+          <p className="meta"><PinIcon />{product.location} · {product.quantity} available{product.category && ` · ${product.category}`}</p>
           <p className="description">{product.description}</p>
 
           <section className="seller" aria-label="Seller">
@@ -85,7 +88,8 @@ export default function Product() {
             </div>
             {!product.mine && (
               <div className="row">
-                <a className="btn" href={`tel:${product.phoneNumber}`}>Call</a>
+                <a className="btn whatsapp" href={whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>
+                <a className="btn ghost" href={`tel:${product.phoneNumber}`}>Call</a>
                 <a className="btn ghost" href={`mailto:${product.email}?subject=${encodeURIComponent(product.name)}`}>Email</a>
                 <button type="button" className="btn text" onClick={copyPhone}>Copy number</button>
               </div>

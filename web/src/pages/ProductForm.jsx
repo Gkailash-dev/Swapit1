@@ -7,6 +7,7 @@ import { CameraIcon, PinIcon } from '../components/Icons';
 import { CardBody } from '../components/ProductCard';
 import { ErrorState, FormError, Spinner } from '../components/States';
 import { useFeedback } from '../feedback';
+import { CATEGORIES } from '../options';
 import { useLoad } from '../useLoad';
 import { useTitle } from '../useTitle';
 
@@ -39,6 +40,7 @@ function Editor({ product }) {
     price: String(product?.price ?? ''),
     quantity: String(product?.quantity ?? '1'),
     location: product?.location ?? '',
+    category: product?.category ?? '',
     email: product?.email ?? user.email ?? '',
     phoneNumber: String(product?.phoneNumber ?? ''),
   }));
@@ -135,6 +137,13 @@ function Editor({ product }) {
             onChange={(e) => setValues({ ...values, description: e.target.value })}
           />
           <small>{values.description.length}/250</small>
+        </label>
+        <label className="field">
+          <span>Category</span>
+          <select name="category" required value={values.category} onChange={(e) => setValues({ ...values, category: e.target.value })}>
+            <option value="">Choose one</option>
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
         </label>
         <div className="two">
           {field('price', 'Price (₹)', { type: 'number', min: 0, step: 'any', inputMode: 'decimal' })}

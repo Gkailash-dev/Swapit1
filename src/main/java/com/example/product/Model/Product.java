@@ -44,6 +44,7 @@ public class Product {
     private String email;
     private String location;
     private Boolean sold; // empty means still for sale
+    private String category;
 
     public long getId() {
         return id;

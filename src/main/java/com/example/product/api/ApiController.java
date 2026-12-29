@@ -23,7 +23,7 @@ import java.util.List;
 public class ApiController {
 
     record ProductDetails(String name, String description, Double price, String quantity, String email,
-                          Long phoneNumber, String location) {
+                          Long phoneNumber, String location, String category) {
     }
 
     record Credentials(String username, String password) {
@@ -49,16 +49,19 @@ public class ApiController {
     }
 
     record ProductView(long id, String name, String description, String image, Double price, String quantity,
-                       String email, Long phoneNumber, String location, boolean sold, boolean mine) {
+                       String email, Long phoneNumber, String location, boolean sold, boolean mine, String category) {
         static ProductView of(Product p, Integer viewerId) {
             // Phones block plain http images, and Cloudinary serves the same file over https
             String image = p.getImage() == null ? null
                     : p.getImage().replaceFirst("^http://res\\.cloudinary\\.com", "https://res.cloudinary.com");
             return new ProductView(p.getId(), p.getName(), p.getDescription(), image, p.getPrice(), p.getQuantity(),
                     p.getEmail(), p.getPhone_number(), p.getLocation(), Boolean.TRUE.equals(p.getSold()),
-                    viewerId != null && viewerId.equals(p.getOwnerId()));
+                    viewerId != null && viewerId.equals(p.getOwnerId()), p.getCategory());
         }
     }
+
+    private static final List<String> CATEGORIES =
+            List.of("Mobiles", "Electronics", "Furniture", "Vehicles", "Books", "Home", "Fashion", "Other");
 
     private final Userrepo users;
     private final Productrepo products;
@@ -168,12 +171,14 @@ public class ApiController {
                                   @RequestParam MultipartFile file, @RequestParam Double price,
                                   @RequestParam String quantity, @RequestParam String email,
                                   @RequestParam("phone_number") Long phoneNumber, @RequestParam String location,
+                                  @RequestParam(required = false) String category,
                                   @AuthenticationPrincipal Integer userId) {
         requireImage(file);
-        check(new ProductDetails(name, description, price, quantity, email, phoneNumber, location));
+        check(new ProductDetails(name, description, price, quantity, email, phoneNumber, location, category));
         Product product = productService.addproduct(name, description, file, price, quantity, email,
                 phoneNumber, location);
         product.setOwnerId(userId);
+        product.setCategory(category);
         return ProductView.of(products.save(product), userId);
     }
 
@@ -189,6 +194,7 @@ public class ApiController {
         product.setEmail(details.email());
         product.setPhone_number(details.phoneNumber());
         product.setLocation(details.location());
+        product.setCategory(details.category());
         return ProductView.of(products.save(product), userId);
     }
 
@@ -234,6 +240,9 @@ public class ApiController {
     }
 
     private static void check(ProductDetails details) {
+        if (details.category() != null && !CATEGORIES.contains(details.category())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a category from the list");
+        }
         required(details.name(), "Name");
         required(details.description(), "Description");
         required(details.quantity(), "Quantity");

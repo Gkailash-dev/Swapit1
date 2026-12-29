@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { SearchIcon } from '../components/Icons';
 import { ProductGrid } from '../components/ProductCard';
 import { Empty, ErrorState, GridSkeleton } from '../components/States';
+import { CATEGORIES } from '../options';
 import { useLoad } from '../useLoad';
 import { useTitle } from '../useTitle';
 
@@ -31,9 +32,24 @@ export default function Home() {
   const { data, error, loading, load } = useLoad(`/products?keyword=${encodeURIComponent(keyword)}`);
   useTitle(keyword ? `Search: ${keyword}` : '');
 
-  const products = data ? [...data].sort(SORTS[sort].by) : [];
-  const places = keyword ? [] : popularPlaces(products);
+  // Category and price narrow down what the search returned
+  const category = params.get('category') ?? '';
+  const min = params.get('min') ?? '';
+  const max = params.get('max') ?? '';
+  const filtered = Boolean(category || min || max);
+  const products = (data ?? [])
+    .filter((p) => (!category || p.category === category) && (!min || p.price >= Number(min)) && (!max || p.price <= Number(max)))
+    .sort(SORTS[sort].by);
+  const places = keyword || !data ? [] : popularPlaces(data);
   const searchFor = (q) => (q === keyword ? load() : setParams(q ? { q } : {}));
+
+  function narrow(name, value) {
+    // The address bar is always current, even when two changes come in quick succession
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next, { replace: true });
+  }
 
   function submit(event) {
     event.preventDefault();
@@ -59,6 +75,21 @@ export default function Home() {
         )}
       </section>
 
+      <div className="filters">
+        <div className="chips" role="group" aria-label="Category">
+          {['', ...CATEGORIES].map((c) => (
+            <button type="button" key={c} className={c === category ? 'chip on' : 'chip'} aria-pressed={c === category} onClick={() => narrow('category', c)}>
+              {c || 'All'}
+            </button>
+          ))}
+        </div>
+        <div className="prices">
+          <input type="number" min="0" inputMode="numeric" aria-label="Lowest price" placeholder="Min ₹" value={min} onChange={(e) => narrow('min', e.target.value)} />
+          <span aria-hidden="true">to</span>
+          <input type="number" min="0" inputMode="numeric" aria-label="Highest price" placeholder="Max ₹" value={max} onChange={(e) => narrow('max', e.target.value)} />
+        </div>
+      </div>
+
       <div className="toolbar">
         <h2>{keyword ? `Results for “${keyword}”` : 'Fresh on the stall'}</h2>
         <div className="row">
@@ -73,8 +104,8 @@ export default function Home() {
       {error && <ErrorState message={error} onRetry={load} />}
       {data && products.length > 0 && <ProductGrid products={products} />}
       {data && products.length === 0 && (
-        <Empty title={keyword ? 'Nothing matches that' : 'The stall is empty'}>
-          <p>{keyword ? 'Try a shorter word or another town.' : 'Be the first to list something.'}</p>
+        <Empty title={keyword || filtered ? 'Nothing matches that' : 'The stall is empty'}>
+          <p>{keyword || filtered ? 'Try another word, category or price.' : 'Be the first to list something.'}</p>
           <Link className="btn" to="/sell">Sell something</Link>
         </Empty>
       )}
