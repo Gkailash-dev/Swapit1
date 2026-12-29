@@ -1,5 +1,12 @@
 package com.example.product.api;
 
+import com.example.product.Model.Favourite;
+import com.example.product.repository.Favouriterepo;
+import com.example.product.repository.Messagerepo;
+import com.example.product.repository.Reportrepo;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.example.product.Model.ProductPhoto;
 import com.example.product.repository.ProductPhotorepo;
 import java.time.Instant;
@@ -26,7 +33,8 @@ import java.util.List;
 public class ApiController {
 
     record ProductDetails(String name, String description, Double price, String quantity, String email,
-                          Long phoneNumber, String location, String category, String condition) {
+                          Long phoneNumber, String location, String category, String condition,
+                          Double latitude, Double longitude, Boolean hidePhone) {
     }
 
     record Credentials(String username, String password) {
@@ -63,18 +71,22 @@ public class ApiController {
 
     record ProductView(long id, String name, String description, String image, Double price, String quantity,
                        String email, Long phoneNumber, String location, boolean sold, boolean mine, String category, String condition, Instant createdAt,
-                       List<PhotoView> photos) {
+                       List<PhotoView> photos, Double latitude, Double longitude, boolean hidePhone,
+                       boolean saved, boolean chat) {
         static ProductView of(Product p, Integer viewerId) {
-            return of(p, viewerId, List.of());
+            return of(p, viewerId, List.of(), false);
         }
 
-        static ProductView of(Product p, Integer viewerId, List<PhotoView> photos) {
+        static ProductView of(Product p, Integer viewerId, List<PhotoView> photos, boolean saved) {
+            boolean mine = viewerId != null && viewerId.equals(p.getOwnerId());
+            boolean hidden = Boolean.TRUE.equals(p.getHidePhone());
             // Phones block plain http images, and Cloudinary serves the same file over https
             String image = secure(p.getImage());
             return new ProductView(p.getId(), p.getName(), p.getDescription(), image, p.getPrice(), p.getQuantity(),
-                    p.getEmail(), p.getPhone_number(), p.getLocation(), Boolean.TRUE.equals(p.getSold()),
-                    viewerId != null && viewerId.equals(p.getOwnerId()), p.getCategory(),
-                    p.getItemCondition(), p.getCreatedAt(), photos);
+                    p.getEmail(), hidden && !mine ? null : p.getPhone_number(), p.getLocation(), Boolean.TRUE.equals(p.getSold()),
+                    mine, p.getCategory(),
+                    p.getItemCondition(), p.getCreatedAt(), photos, p.getLatitude(), p.getLongitude(), hidden,
+                    saved, p.getOwnerId() != null);
         }
     }
 
@@ -84,6 +96,9 @@ public class ApiController {
     private static final int MAX_EXTRA_PHOTOS = 4;
 
     private final ProductPhotorepo photos;
+    private final Favouriterepo favourites;
+    private final Messagerepo messages;
+    private final Reportrepo reports;
 
     private final Userrepo users;
     private final Productrepo products;
@@ -95,7 +110,11 @@ public class ApiController {
 
     public ApiController(Userrepo users, Productrepo products, ProductService productService,
                          ApiTokenService tokens, BCryptPasswordEncoder passwords,
-                         CloudinaryService cloudinary, WebGoogleLogin google, ProductPhotorepo photos) {
+                         CloudinaryService cloudinary, WebGoogleLogin google, ProductPhotorepo photos,
+                         Favouriterepo favourites, Messagerepo messages, Reportrepo reports) {
+        this.favourites = favourites;
+        this.messages = messages;
+        this.reports = reports;
         this.photos = photos;
         this.google = google;
         this.users = users;
@@ -160,7 +179,9 @@ public class ApiController {
         List<Product> found = keyword == null || keyword.isBlank()
                 ? productService.allproduct()
                 : productService.searchProducts(keyword.trim());
-        return found.stream().map(p -> ProductView.of(p, userId)).toList();
+        Set<Long> saved = userId == null ? Set.of() : favourites.findByUserIdOrderByIdDesc(userId).stream()
+                .map(Favourite::getProductId).collect(Collectors.toSet());
+        return found.stream().map(p -> ProductView.of(p, userId, List.of(), saved.contains(p.getId()))).toList();
     }
 
     @GetMapping("/products/mine")
@@ -172,7 +193,8 @@ public class ApiController {
     public ProductView product(@PathVariable long id, Authentication authentication) {
         Integer userId = authentication == null ? null : (Integer) authentication.getPrincipal();
         ProductView view = ProductView.of(find(id), userId, photos.findByProductIdOrderById(id).stream()
-                .map(p -> new PhotoView(p.getId(), secure(p.getUrl()))).toList());
+                .map(p -> new PhotoView(p.getId(), secure(p.getUrl()))).toList(),
+                userId != null && favourites.findByUserIdAndProductId(userId, id) != null);
         // A sold item is only for its seller and admins, so buyers stop contacting them
         if (view.sold() && !view.mine() && !isAdmin(authentication)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This item has been sold");
@@ -197,14 +219,20 @@ public class ApiController {
                                   @RequestParam("phone_number") Long phoneNumber, @RequestParam String location,
                                   @RequestParam(required = false) String category,
                                   @RequestParam(required = false) String condition,
+                                  @RequestParam(required = false) Double latitude,
+                                  @RequestParam(required = false) Double longitude,
+                                  @RequestParam(required = false) Boolean hidePhone,
                                   @AuthenticationPrincipal Integer userId) {
         requireImage(file);
-        check(new ProductDetails(name, description, price, quantity, email, phoneNumber, location, category, condition));
+        check(new ProductDetails(name, description, price, quantity, email, phoneNumber, location, category, condition,
+                latitude, longitude, hidePhone));
         Product product = productService.addproduct(name, description, file, price, quantity, email,
                 phoneNumber, location);
         product.setOwnerId(userId);
         product.setCategory(category);
         product.setItemCondition(condition);
+        setPlace(product, latitude, longitude);
+        product.setHidePhone(hidePhone);
         return ProductView.of(products.save(product), userId);
     }
 
@@ -222,6 +250,8 @@ public class ApiController {
         product.setLocation(details.location());
         product.setCategory(details.category());
         product.setItemCondition(details.condition());
+        setPlace(product, details.latitude(), details.longitude());
+        product.setHidePhone(details.hidePhone());
         return ProductView.of(products.save(product), userId);
     }
 
@@ -290,7 +320,17 @@ public class ApiController {
         }
     }
 
+    private static void setPlace(Product product, Double latitude, Double longitude) {
+        boolean given = latitude != null && longitude != null;
+        product.setLatitude(given ? Math.round(latitude * 100) / 100.0 : null);
+        product.setLongitude(given ? Math.round(longitude * 100) / 100.0 : null);
+    }
+
     private static void check(ProductDetails details) {
+        if ((details.latitude() != null && Math.abs(details.latitude()) > 90)
+                || (details.longitude() != null && Math.abs(details.longitude()) > 180)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That map position is not valid");
+        }
         if (details.condition() != null && !CONDITIONS.contains(details.condition())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a condition from the list");
         }
@@ -315,6 +355,7 @@ public class ApiController {
         return users.findAll().stream().map(UserView::of).toList();
     }
 
+    @Transactional
     @DeleteMapping("/admin/users/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteUser(@PathVariable int id, @AuthenticationPrincipal Integer adminId) {
@@ -324,6 +365,10 @@ public class ApiController {
         User user = users.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such user"));
         tokens.revokeAll(id);
+        favourites.deleteByUserId(id);
+        reports.deleteByReporterId(id);
+        messages.deleteByBuyerId(id);
+        messages.deleteBySenderId(id);
         users.delete(user);
     }
 

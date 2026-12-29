@@ -214,3 +214,26 @@ a.avatar { text-decoration: none; }
 .report-open { margin-top: 12px; color: var(--muted); }
 .report { display: grid; gap: 12px; margin-top: 16px; }
 .profile { display: grid; gap: 24px; max-width: 520px; margin-inline: auto; }
+
+.grid > li { position: relative; }
+.heart { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; }
+.heart[aria-pressed="true"] { color: var(--tomato); }
+.heart[aria-pressed="true"] path { fill: currentColor; }
+.heart.on-card { position: absolute; top: 10px; right: 10px; }
+.count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--tomato); color: #fff; font-size: 0.75rem; line-height: 20px; text-align: center; }
+.chat-link { display: grid; gap: 2px; color: var(--ink); text-decoration: none; }
+.preview-text { overflow: hidden; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.chat { max-width: 640px; margin-inline: auto; }
+.bubbles { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; min-height: 180px; overflow-y: auto; margin: 18px 0; padding: 16px; background: var(--surface); border: 2px solid var(--ink); border-radius: var(--radius); }
+.bubble { align-self: flex-start; max-width: 80%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.mine { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--marigold); }
+.bubble time { display: block; margin-top: 4px; color: var(--muted); font-size: 0.75rem; }
+.bubble.mine time { color: var(--ink); }
+.composer { display: flex; gap: 10px; }
+.composer input { flex: 1; }
+@media (max-width: 640px) { .tabbar a { padding-inline: 8px; } .bubbles { max-height: 46vh; } }
+@media (max-width: 640px) {
+  .filters { grid-template-columns: minmax(0, 1fr); }
+  .filters .chips { justify-content: flex-start; justify-self: stretch; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+  .filters .chip { flex: none; }
+}

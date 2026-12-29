@@ -7,6 +7,7 @@ import { PinIcon } from '../components/Icons';
 import Gallery from '../components/Gallery';
 import PriceTag from '../components/PriceTag';
 import ReportForm from '../components/ReportForm';
+import SaveButton from '../components/SaveButton';
 import { ErrorState, FormError, Spinner } from '../components/States';
 import { useFeedback } from '../feedback';
 import { ago, formatPrice, initial } from '../format';
@@ -72,6 +73,7 @@ export default function Product() {
         <div>
           <PriceTag big>{formatPrice(product.price)}</PriceTag>
           <h1>{product.name}</h1>
+          {user && !product.mine && <SaveButton key={`save-${product.id}`} product={product} />}
           {product.sold && <p className="sold-note">Sold. Buyers can’t see this listing.</p>}
           <p className="meta"><PinIcon />{product.location} · {product.quantity} available{product.category && ` · ${product.category}`}</p>
           <p className="facts">
@@ -86,15 +88,22 @@ export default function Product() {
               <div>
                 <h2>{product.mine ? 'Your contact details' : 'Talk to the seller'}</h2>
                 <p>{product.email}</p>
-                <p>{product.phoneNumber}</p>
+                <p>{product.phoneNumber ?? 'Phone number hidden'}{product.mine && product.hidePhone && ' (hidden from buyers)'}</p>
               </div>
             </div>
             {!product.mine && (
               <div className="row">
-                <a className="btn whatsapp" href={whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>
-                <a className="btn ghost" href={`tel:${product.phoneNumber}`}>Call</a>
+                {product.chat && (user
+                  ? <Link className="btn" to={`/chats/${product.id}/${user.id}`}>Chat with seller</Link>
+                  : <Link className="btn" to="/login" state={{ from: `/products/${product.id}` }}>Log in to chat</Link>)}
+                {product.phoneNumber && (
+                  <>
+                    <a className="btn whatsapp" href={whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>
+                    <a className="btn ghost" href={`tel:${product.phoneNumber}`}>Call</a>
+                  </>
+                )}
                 <a className="btn ghost" href={`mailto:${product.email}?subject=${encodeURIComponent(product.name)}`}>Email</a>
-                <button type="button" className="btn text" onClick={copyPhone}>Copy number</button>
+                {product.phoneNumber && <button type="button" className="btn text" onClick={copyPhone}>Copy number</button>}
               </div>
             )}
           </section>
@@ -111,7 +120,7 @@ export default function Product() {
               <button type="button" className="btn ghost danger-text" onClick={remove}>Delete</button>
             )}
           </div>
-          {user && !product.mine && <ReportForm key={product.id} productId={product.id} />}
+          {user && !product.mine && <ReportForm key={`report-${product.id}`} productId={product.id} />}
         </div>
       </article>
     </>

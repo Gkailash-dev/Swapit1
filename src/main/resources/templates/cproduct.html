@@ -292,7 +292,7 @@
                         <div class="border-top pt-3">
                             <h6>Seller Information:</h6>
                             <p class="mb-1"><strong>📧 Email:</strong> <span th:text="${pr.email}">email</span></p>
-                            <p class="mb-1"><strong>📞 Phone:</strong> <span th:text="${pr.phone_number}">phone number</span></p>
+                            <p class="mb-1" th:unless="${pr.hidePhone}"><strong>📞 Phone:</strong> <span th:text="${pr.phone_number}">phone number</span></p>
                             <p class="mb-0"><strong>📍 Location:</strong> <span th:text="${pr.location}">location</span></p>
                         </div>
                     </div>

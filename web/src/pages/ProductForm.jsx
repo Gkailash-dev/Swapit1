@@ -47,6 +47,9 @@ function Editor({ product }) {
     phoneNumber: String(product?.phoneNumber ?? user.phone ?? ''),
   }));
   const [photo, setPhoto] = useState(null); // { file, url }
+  // The map position belongs to the chosen place name, so typing another name drops it
+  const [spot, setSpot] = useState(() => (product?.latitude != null ? { latitude: product.latitude, longitude: product.longitude } : null));
+  const [hidePhone, setHidePhone] = useState(product?.hidePhone ?? false);
   const [extras, setExtras] = useState([]); // new ones: { file, url }
   const [removed, setRemoved] = useState([]); // ids of saved ones to delete
   const kept = (product?.photos ?? []).filter((p) => !removed.includes(p.id));
@@ -117,11 +120,13 @@ function Editor({ product }) {
       if (product) {
         saved = await request(`/products/${product.id}`, {
           method: 'PUT',
-          json: { ...clean, price: Number(clean.price), phoneNumber: Number(clean.phoneNumber) },
+          json: { ...clean, ...spot, hidePhone, price: Number(clean.price), phoneNumber: Number(clean.phoneNumber) },
         });
         if (photo) await request(`/products/${product.id}/photo`, { method: 'POST', form });
       } else {
         Object.entries(clean).forEach(([key, v]) => form.append(key === 'phoneNumber' ? 'phone_number' : key, v));
+        if (spot) Object.entries(spot).forEach(([key, v]) => form.append(key, v));
+        form.append('hidePhone', hidePhone);
         saved = await request('/products', { method: 'POST', form });
       }
       const failed = await savePhotos(saved.id);
@@ -211,7 +216,15 @@ function Editor({ product }) {
           {field('price', 'Price (₹)', { type: 'number', min: 0, step: 'any', inputMode: 'decimal' })}
           {field('quantity', 'Quantity', { type: 'number', min: 1 })}
         </div>
-        {field('location', 'Town or area', { maxLength: 100, autoComplete: 'address-level2' })}
+        {field('location', 'Town or area', {
+          maxLength: 100,
+          autoComplete: 'address-level2',
+          onChange: (e) => {
+            setValues({ ...values, location: e.target.value });
+            setSpot(null);
+          },
+        })}
+        {!spot && <p className="meta">Choose on the map so buyers can find you by distance.</p>}
         {!mapOpen && (
           <button type="button" className="btn ghost map-open" onClick={() => setMapOpen(true)}>
             <PinIcon />
@@ -221,8 +234,9 @@ function Editor({ product }) {
         {mapOpen && (
           <Suspense fallback={<Spinner />}>
             <LocationPicker
-              onPick={(location) => {
+              onPick={(location, point) => {
                 setValues((current) => ({ ...current, location }));
+                setSpot({ latitude: point.lat, longitude: point.lng });
                 setMapOpen(false);
               }}
               onClose={() => setMapOpen(false)}
@@ -233,6 +247,11 @@ function Editor({ product }) {
           {field('email', 'Contact email', { type: 'email', autoComplete: 'email' })}
           {field('phoneNumber', 'Phone number', { type: 'tel', pattern: '[0-9]{10}', title: '10 digits', autoComplete: 'tel-national' })}
         </div>
+
+        <label className="check">
+          <input type="checkbox" checked={hidePhone} onChange={(e) => setHidePhone(e.target.checked)} />
+          Hide my phone number. Buyers can still chat or email.
+        </label>
 
         <FormError>{error}</FormError>
         <button className="btn wide" disabled={busy}>{busy ? 'Saving…' : product ? 'Save changes' : 'List it'}</button>

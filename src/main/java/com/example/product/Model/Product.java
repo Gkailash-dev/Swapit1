@@ -48,6 +48,10 @@ public class Product {
     private Boolean sold; // empty means still for sale
     private String category;
     private String itemCondition; // "condition" is a reserved word in MySQL
+    // Rounded to about 1 km, so a seller's home is never published
+    private Double latitude;
+    private Double longitude;
+    private Boolean hidePhone;
 
     @Column(updatable = false)
     private Instant createdAt;

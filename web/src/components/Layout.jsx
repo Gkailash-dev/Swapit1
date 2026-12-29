@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 
+import { request } from '../api';
 import { useAuth } from '../auth';
 import { displayName, initial } from '../format';
-import { BoxIcon, HomeIcon, PlusIcon, UserIcon } from './Icons';
+import { usePoll } from '../usePoll';
+import { BoxIcon, ChatIcon, HeartIcon, HomeIcon, PlusIcon, UserIcon } from './Icons';
 
 function Logo() {
   return (
@@ -17,6 +19,17 @@ function Logo() {
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const [waiting, setWaiting] = useState(0);
+  const signedIn = Boolean(user);
+
+  const checkMessages = useCallback(() => {
+    if (signedIn) request('/chats/unread').then(({ count }) => setWaiting(count)).catch(() => {});
+  }, [signedIn]);
+  usePoll(checkMessages, 15000);
+  useEffect(() => {
+    checkMessages();
+  }, [checkMessages, pathname]);
+  const unread = user && waiting > 0 ? <span className="count" aria-label={`${waiting} unread`}>{waiting}</span> : null;
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -31,6 +44,8 @@ export default function Layout({ children }) {
           <nav aria-label="Main" className="desktop-nav">
             <NavLink to="/" end>Browse</NavLink>
             {user && <NavLink to="/mine">My stall</NavLink>}
+            {user && <NavLink to="/saved">Saved</NavLink>}
+            {user && <NavLink to="/chats">Messages{unread}</NavLink>}
             {user?.role === 'ADMIN' && <NavLink to="/users">Users</NavLink>}
             {user?.role === 'ADMIN' && <NavLink to="/reports">Reports</NavLink>}
           </nav>
@@ -64,7 +79,9 @@ export default function Layout({ children }) {
 
       <nav aria-label="Quick" className="tabbar">
         <NavLink to="/" end><HomeIcon />Browse</NavLink>
+        {user && <NavLink to="/saved"><HeartIcon />Saved</NavLink>}
         <NavLink to="/sell"><PlusIcon />Sell</NavLink>
+        {user && <NavLink to="/chats"><ChatIcon /><span>Chats{unread}</span></NavLink>}
         <NavLink to="/mine"><BoxIcon />My stall</NavLink>
         {!user && <NavLink to="/login"><UserIcon />Account</NavLink>}
       </nav>

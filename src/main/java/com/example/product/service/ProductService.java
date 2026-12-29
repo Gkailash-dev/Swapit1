@@ -1,5 +1,7 @@
 package com.example.product.service;
 
+import com.example.product.repository.Favouriterepo;
+import com.example.product.repository.Messagerepo;
 import com.example.product.repository.ProductPhotorepo;
 import com.example.product.repository.Reportrepo;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,10 @@ public class ProductService {
     private ProductPhotorepo photorepo;
     @Autowired
     private Reportrepo reportrepo;
+    @Autowired
+    private Favouriterepo favouriterepo;
+    @Autowired
+    private Messagerepo messagerepo;
 
     public List<Product> getallproduct() {
         return productrepo.findAll();
@@ -63,6 +69,8 @@ public class ProductService {
     public String deleteProductById(Long id) {
         photorepo.deleteByProductId(id);
         reportrepo.deleteByProductId(id);
+        favouriterepo.deleteByProductId(id);
+        messagerepo.deleteByProductId(id);
         productrepo.deleteById(id);
         return "deleted";
     }

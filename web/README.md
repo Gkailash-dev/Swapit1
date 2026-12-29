@@ -13,6 +13,13 @@ The front end, built to use the backend’s `/api/v1`.
 
 3. Open http://localhost:5173
 
+## Features
+
+Listings with up to 5 photos, categories, condition and price filters, search, nearest-first sorting,
+saved items, in-app chat, WhatsApp contact, mark as sold, a profile page, and listing reports for admins.
+
+Chat checks for new messages every few seconds. A much busier site would use WebSockets instead.
+
 ## Google sign-in
 
 The "Continue with Google" button uses the backend's Google client. In Google Cloud Console, the client needs

@@ -133,7 +133,7 @@ export default function LocationPicker({ onPick, onClose }) {
       <div ref={box} className="picker-map" />
       <p className="picker-message" role="status">{message}</p>
       <div className="picker-actions">
-        <button type="button" className="btn" disabled={!place} onClick={() => onPick(place)}>Use this place</button>
+        <button type="button" className="btn" disabled={!place} onClick={() => onPick(place, pin.current.getLatLng().wrap())}>Use this place</button>
         <button type="button" className="btn ghost" onClick={locate}>Use my location</button>
         <button type="button" className="btn text" onClick={onClose}>Close</button>
       </div>

@@ -4,6 +4,8 @@ import { useAuth } from './auth';
 import Layout from './components/Layout';
 import { Spinner } from './components/States';
 import AuthPage from './pages/AuthPage';
+import Chat from './pages/Chat';
+import Chats from './pages/Chats';
 import GoogleCallback from './pages/GoogleCallback';
 import Home from './pages/Home';
 import MyProducts from './pages/MyProducts';
@@ -12,6 +14,7 @@ import Product from './pages/Product';
 import ProductForm from './pages/ProductForm';
 import Profile from './pages/Profile';
 import Reports from './pages/Reports';
+import Saved from './pages/Saved';
 import Users from './pages/Users';
 
 /** Sends visitors to the login page, then brings them back. */
@@ -38,6 +41,9 @@ export default function App() {
         <Route path="/sell" element={<Private><ProductForm key="new" /></Private>} />
         <Route path="/products/:id/edit" element={<Private><ProductForm key="edit" /></Private>} />
         <Route path="/mine" element={<Private><MyProducts /></Private>} />
+        <Route path="/saved" element={<Private><Saved /></Private>} />
+        <Route path="/chats" element={<Private><Chats /></Private>} />
+        <Route path="/chats/:productId/:buyerId" element={<Private><Chat /></Private>} />
         <Route path="/profile" element={<Private><Profile /></Private>} />
         <Route path="/reports" element={<Private admin><Reports /></Private>} />
         <Route path="/users" element={<Private admin><Users /></Private>} />
